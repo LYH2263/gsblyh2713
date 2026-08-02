@@ -7,6 +7,8 @@ let currentWordIndex = 0;
 let currentQuizIndex = 0;
 let score = 0; // Global total score (optional to keep or remove)
 let currentGroupScore = 0; // Track score for the current group
+let totalScore = 0; // Cross-group cumulative total (frozen field name per §4.2)
+let finalizedGroupScores = {}; // { [groupStartIndex]: score } for finalized groups
 let userAnswers = {}; // Track answers: { [index]: { points: number, selectedIndex: number } }
 let currentUtterance = null;
 const QUESTIONS_PER_GROUP = 5;
@@ -190,9 +192,15 @@ const quizContainer = document.getElementById('quiz-container');
 const questionText = document.getElementById('question-text');
 const optionsContainer = document.getElementById('options-container');
 const scoreDisplay = document.getElementById('score');
+const totalScoreDisplay = document.getElementById('total-score');
 const progressBar = document.getElementById('quiz-progress');
 const feedback = document.getElementById('quiz-feedback');
 const nextQuestionBtn = document.getElementById('next-question-btn');
+
+function updateScoreDisplay() {
+    if (scoreDisplay) scoreDisplay.textContent = currentGroupScore;
+    if (totalScoreDisplay) totalScoreDisplay.textContent = totalScore;
+}
 
 function loadQuiz(index) {
     if (quizQuestions.length === 0) return;
@@ -278,6 +286,11 @@ function loadQuiz(index) {
     const progress = (currentInGroup / QUESTIONS_PER_GROUP) * 100;
     progressBar.style.width = `${progress}%`;
 
+    const groupProgress = document.getElementById('group-progress');
+    if (groupProgress) {
+        groupProgress.textContent = `本组进度：${currentInGroup}/${QUESTIONS_PER_GROUP}`;
+    }
+
     data.options.forEach((opt, i) => {
         const btn = document.createElement('div');
         btn.className = 'option-btn';
@@ -311,6 +324,7 @@ function loadQuiz(index) {
             }
             
             btn.disabled = true; // Prevent changing answer on review? 
+            btn.onclick = null; // Read-only on review: block both mouse and keyboard activation
             // User said "Review Group" -> "Restart Group". 
             // But if just clicking "Prev", maybe they want to see what they did.
             // If they want to MODIFY, they should restart?
@@ -357,10 +371,18 @@ function handleNextClick() {
 }
 
 function handleAnswer(selectedIndex, correctIndex, btnElement) {
+    // Idempotency guard: once answered, this question is locked (mouse + keyboard)
+    if (userAnswers[currentQuizIndex] !== undefined) {
+        return;
+    }
+
     // Disable all buttons
     const currentOptionsContainer = document.getElementById('options-container');
     const allBtns = currentOptionsContainer.querySelectorAll('.option-btn');
-    allBtns.forEach(b => b.disabled = true);
+    allBtns.forEach(b => {
+        b.disabled = true;
+        b.onclick = null; // div.disabled does not block click on a <div>
+    });
 
     // Calculate points (20 points per question for 5 questions = 100 total)
     let points = 0;
@@ -382,12 +404,8 @@ function handleAnswer(selectedIndex, correctIndex, btnElement) {
     // Subtract previous points for this question if any (in case of modification)
     const prevPoints = userAnswers[currentQuizIndex]?.points || 0;
     currentGroupScore = currentGroupScore - prevPoints + points;
-    
-    // Update global score if needed (or just track group score)
-    // For consistency, let's just update the display to show Group Score or Total?
-    // User mentioned "90分" (90 points).
-    // Let's show currentGroupScore.
-    scoreDisplay.textContent = currentGroupScore;
+
+    updateScoreDisplay();
     
     // Save answer state
     userAnswers[currentQuizIndex] = {
@@ -411,12 +429,24 @@ function handleAnswer(selectedIndex, correctIndex, btnElement) {
 
 function showGroupSummary(groupStartIndex) {
     const groupEndIndex = Math.min(groupStartIndex + QUESTIONS_PER_GROUP, quizQuestions.length);
-    
+
+    // Collect wrong question numbers (1-based global) within this group
+    const wrongNumbers = [];
+    for (let i = groupStartIndex; i < groupEndIndex; i++) {
+        if (userAnswers[i] !== undefined && userAnswers[i].points === 0) {
+            wrongNumbers.push(i + 1);
+        }
+    }
+    const wrongText = wrongNumbers.length > 0
+        ? `错题题号：${wrongNumbers.join('、')}`
+        : '本组全对';
+
     quizContainer.innerHTML = `
         <div style="text-align: center; padding: 20px;">
             <h3>本组学习完成!</h3>
             <p>已完成第 ${groupStartIndex + 1} 到 ${groupEndIndex} 题</p>
             <p style="font-size: 1.5rem; margin: 15px 0;">当前得分: ${currentGroupScore}</p>
+            <p class="group-wrong-list">${wrongText}</p>
             <div style="margin-top: 20px; display: flex; gap: 10px; justify-content: center;">
                 <div class="action-btn secondary" onclick="restartGroup(${groupStartIndex})" role="button" tabindex="0">复习本组</div>
                 <div class="action-btn" onclick="startNextGroup(${groupEndIndex})" role="button" tabindex="0">下一组</div>
@@ -439,7 +469,7 @@ function showFinalSummary() {
         <div style="text-align: center; padding: 20px;">
             <h3>测验全部完成!</h3>
             <p style="font-size: 3rem; margin: 20px 0;">🎉</p>
-            <p>最终得分: ${currentGroupScore}</p>
+            <p>最终得分: ${totalScore}</p>
             <div class="action-btn" onclick="location.reload()" role="button" tabindex="0">再来一次</div>
         </div>
     `;
@@ -457,20 +487,30 @@ function showFinalSummary() {
 window.restartGroup = (startIndex) => {
     // Reset group score
     currentGroupScore = 0;
+    // Clear finalized record for this group so re-completion updates the total
+    delete finalizedGroupScores[startIndex];
     // Clear answers for this group
     for (let i = startIndex; i < startIndex + QUESTIONS_PER_GROUP; i++) {
         delete userAnswers[i];
     }
-    scoreDisplay.textContent = currentGroupScore;
+    updateScoreDisplay();
     
     currentQuizIndex = startIndex;
     loadQuiz(currentQuizIndex);
 };
 
 window.startNextGroup = (nextIndex) => {
+    // Finalize the group being left: record its score, then recompute total.
+    const groupStartIndex = nextIndex - QUESTIONS_PER_GROUP;
+    finalizedGroupScores[groupStartIndex] = currentGroupScore;
+    totalScore = 0;
+    Object.keys(finalizedGroupScores).forEach(key => {
+        totalScore += finalizedGroupScores[key];
+    });
+
     // Reset score for the new group
     currentGroupScore = 0;
-    scoreDisplay.textContent = currentGroupScore;
+    updateScoreDisplay();
     
     currentQuizIndex = nextIndex;
     if (currentQuizIndex < quizQuestions.length) {
@@ -482,4 +522,7 @@ window.startNextGroup = (nextIndex) => {
 
 // Initialize
 if (words.length > 0) loadWord(0);
-if (quizQuestions.length > 0) loadQuiz(0);
+if (quizQuestions.length > 0) {
+    updateScoreDisplay();
+    loadQuiz(0);
+}

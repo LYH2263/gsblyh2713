@@ -369,6 +369,23 @@ section {
     margin-bottom: 24px;
 }
 
+.score-tag {
+    background: var(--primary-light);
+    color: var(--primary-color);
+    padding: 6px 14px;
+    border-radius: var(--radius-full);
+    font-size: 0.85rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.group-wrong-list {
+    margin-top: 10px;
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--error);
+}
+
 .progress-container {
     margin-bottom: 40px;
 }
@@ -396,6 +413,15 @@ section {
     width: 0%;
     transition: width 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
     border-radius: var(--radius-full);
+}
+
+.group-progress {
+    text-align: center;
+    font-size: 0.9rem;
+    color: var(--text-secondary);
+    font-weight: 600;
+    margin-top: 10px;
+    margin-bottom: 24px;
 }
 
 .question {
@@ -550,5 +576,10 @@ section {
         flex: 1;
         text-align: center;
         padding: 10px;
+    }
+
+    .score-tag {
+        font-size: 0.75rem;
+        padding: 5px 10px;
     }
 }
