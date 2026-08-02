@@ -1,0 +1,7 @@
+services:
+  frontend:
+    build: .
+    ports:
+      - "3000:3000"
+    container_name: english-daily-frontend
+    restart: always

@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>英语每日一练 | English Daily</title>
+    <link rel="stylesheet" href="style.css">
+    <!-- Removed Google Fonts to prevent connection errors -->
+</head>
+<body>
+    <div class="app-container">
+        <header class="main-header">
+            <div class="logo">
+                <span class="icon">📚</span>
+                <h1>英语每日一练</h1>
+            </div>
+            <nav class="nav-links">
+                <div class="nav-btn active" data-target="daily" role="button" tabindex="0">每日一词</div>
+                <div class="nav-btn" data-target="quiz" role="button" tabindex="0">趣味测验</div>
+            </nav>
+        </header>
+
+        <main class="content-area">
+            <!-- 每日一词 Section -->
+            <section id="daily" class="active-section fade-in">
+                <div class="card word-card">
+                    <div class="card-header">
+                        <span class="tag">每日一词</span>
+                        <div class="audio-btn" id="word-audio" aria-label="播放发音" role="button" tabindex="0">
+                            🔊
+                        </div>
+                    </div>
+                    <div class="word-content">
+                        <h2 id="daily-word">Serendipity</h2>
+                        <p class="pronunciation" id="daily-pron">/ˌser.ənˈdɪp.ə.ti/</p>
+                        <p class="meaning" id="daily-meaning">n. 意外发现珍奇事物的本领；机缘凑巧</p>
+                        <div class="example-box">
+                            <p class="example-en" id="daily-example">They found each other by pure serendipity.</p>
+                            <p class="example-cn" id="daily-example-cn">他们纯属机缘巧合才相遇。</p>
+                        </div>
+                    </div>
+                    <div class="action-btn" id="next-word-btn" role="button" tabindex="0">下一个单词</div>
+                </div>
+            </section>
+
+            <!-- 趣味测验 Section -->
+            <section id="quiz" class="hidden-section">
+                <div class="card quiz-card">
+                    <div class="quiz-header">
+                        <h3>快速测验</h3>
+                        <span class="score-tag">得分: <span id="score">0</span></span>
+                    </div>
+                    <div class="progress-bar">
+                        <div class="progress-fill" id="quiz-progress"></div>
+                    </div>
+                    <div id="quiz-container">
+                        <p class="question" id="question-text">加载中...</p>
+                        <div class="options-grid" id="options-container">
+                            <!-- Options will be injected here -->
+                        </div>
+                        <div style="margin-top: 20px; display: flex; gap: 10px; justify-content: center;">
+                            <div class="action-btn secondary hidden" id="prev-question-btn" role="button" tabindex="0">上一题</div>
+                            <div class="action-btn hidden" id="next-question-btn" role="button" tabindex="0">下一题</div>
+                        </div>
+                    </div>
+                    <div id="quiz-feedback" class="feedback hidden"></div>
+                </div>
+            </section>
+        </main>
+
+        <footer class="main-footer">
+            <p>© 2026 英语每日一练。让学习成为一种习惯。</p>
+        </footer>
+    </div>
+
+    <script src="data.js"></script>
+    <script src="script.js"></script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+node_modules
+.git
+.idea
+.vscode
+dist
+build
+README.md
+docker-compose.yml
+.gitignore
