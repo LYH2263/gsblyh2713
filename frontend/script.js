@@ -7,6 +7,7 @@ let currentWordIndex = 0;
 let currentQuizIndex = 0;
 let score = 0; // Global total score (optional to keep or remove)
 let currentGroupScore = 0; // Track score for the current group
+let totalScore = 0; // 跨组累计总分（§4.2.4 要求；§4.2.5 冻结命名 totalScore）
 let userAnswers = {}; // Track answers: { [index]: { points: number, selectedIndex: number } }
 let currentUtterance = null;
 const QUESTIONS_PER_GROUP = 5;
@@ -190,7 +191,9 @@ const quizContainer = document.getElementById('quiz-container');
 const questionText = document.getElementById('question-text');
 const optionsContainer = document.getElementById('options-container');
 const scoreDisplay = document.getElementById('score');
+const totalScoreDisplay = document.getElementById('total-score');
 const progressBar = document.getElementById('quiz-progress');
+const groupProgressText = document.getElementById('group-progress-text');
 const feedback = document.getElementById('quiz-feedback');
 const nextQuestionBtn = document.getElementById('next-question-btn');
 
@@ -277,6 +280,7 @@ function loadQuiz(index) {
     const currentInGroup = (index % QUESTIONS_PER_GROUP) + 1;
     const progress = (currentInGroup / QUESTIONS_PER_GROUP) * 100;
     progressBar.style.width = `${progress}%`;
+    groupProgressText.textContent = `本组进度：${currentInGroup}/${QUESTIONS_PER_GROUP}`;
 
     data.options.forEach((opt, i) => {
         const btn = document.createElement('div');
@@ -357,10 +361,16 @@ function handleNextClick() {
 }
 
 function handleAnswer(selectedIndex, correctIndex, btnElement) {
+    // 已作答短路：div 的 disabled 属性无语义，真正锁定靠此守卫（§4.2.2 / ED-2026-0418）
+    if (userAnswers[currentQuizIndex]) return;
+
     // Disable all buttons
     const currentOptionsContainer = document.getElementById('options-container');
     const allBtns = currentOptionsContainer.querySelectorAll('.option-btn');
-    allBtns.forEach(b => b.disabled = true);
+    allBtns.forEach(b => {
+        b.disabled = true;
+        b.onclick = null; // 同时封死键盘 Enter/Space -> btn.click() 通道
+    });
 
     // Calculate points (20 points per question for 5 questions = 100 total)
     let points = 0;
@@ -382,12 +392,10 @@ function handleAnswer(selectedIndex, correctIndex, btnElement) {
     // Subtract previous points for this question if any (in case of modification)
     const prevPoints = userAnswers[currentQuizIndex]?.points || 0;
     currentGroupScore = currentGroupScore - prevPoints + points;
+    totalScore = totalScore - prevPoints + points; // 跨组累计（§4.2.4 / ED-2026-0417）
     
-    // Update global score if needed (or just track group score)
-    // For consistency, let's just update the display to show Group Score or Total?
-    // User mentioned "90分" (90 points).
-    // Let's show currentGroupScore.
     scoreDisplay.textContent = currentGroupScore;
+    totalScoreDisplay.textContent = totalScore;
     
     // Save answer state
     userAnswers[currentQuizIndex] = {
@@ -411,12 +419,22 @@ function handleAnswer(selectedIndex, correctIndex, btnElement) {
 
 function showGroupSummary(groupStartIndex) {
     const groupEndIndex = Math.min(groupStartIndex + QUESTIONS_PER_GROUP, quizQuestions.length);
-    
+
+    // 本组答错题的全局 1-based 题号（points==0）；全对显示「本组全对」（ED-2026-0420）
+    const wrongList = [];
+    for (let i = groupStartIndex; i < groupEndIndex; i++) {
+        if (userAnswers[i] && userAnswers[i].points === 0) {
+            wrongList.push(i + 1);
+        }
+    }
+    const wrongText = wrongList.length > 0 ? `本组错题：第 ${wrongList.join('、')} 题` : '本组全对';
+
     quizContainer.innerHTML = `
         <div style="text-align: center; padding: 20px;">
             <h3>本组学习完成!</h3>
             <p>已完成第 ${groupStartIndex + 1} 到 ${groupEndIndex} 题</p>
             <p style="font-size: 1.5rem; margin: 15px 0;">当前得分: ${currentGroupScore}</p>
+            <p style="margin: 10px 0;">${wrongText}</p>
             <div style="margin-top: 20px; display: flex; gap: 10px; justify-content: center;">
                 <div class="action-btn secondary" onclick="restartGroup(${groupStartIndex})" role="button" tabindex="0">复习本组</div>
                 <div class="action-btn" onclick="startNextGroup(${groupEndIndex})" role="button" tabindex="0">下一组</div>
@@ -439,7 +457,7 @@ function showFinalSummary() {
         <div style="text-align: center; padding: 20px;">
             <h3>测验全部完成!</h3>
             <p style="font-size: 3rem; margin: 20px 0;">🎉</p>
-            <p>最终得分: ${currentGroupScore}</p>
+            <p>最终得分: ${totalScore}</p>
             <div class="action-btn" onclick="location.reload()" role="button" tabindex="0">再来一次</div>
         </div>
     `;
@@ -457,12 +475,14 @@ function showFinalSummary() {
 window.restartGroup = (startIndex) => {
     // Reset group score
     currentGroupScore = 0;
-    // Clear answers for this group
+    // Clear answers for this group（仅从累计分扣回本组，其他组不受影响 §4.2.3）
     for (let i = startIndex; i < startIndex + QUESTIONS_PER_GROUP; i++) {
+        if (userAnswers[i]) totalScore -= userAnswers[i].points;
         delete userAnswers[i];
     }
     scoreDisplay.textContent = currentGroupScore;
-    
+    totalScoreDisplay.textContent = totalScore;
+
     currentQuizIndex = startIndex;
     loadQuiz(currentQuizIndex);
 };
@@ -471,6 +491,7 @@ window.startNextGroup = (nextIndex) => {
     // Reset score for the new group
     currentGroupScore = 0;
     scoreDisplay.textContent = currentGroupScore;
+    totalScoreDisplay.textContent = totalScore; // 合计不回零（§4.2.4）
     
     currentQuizIndex = nextIndex;
     if (currentQuizIndex < quizQuestions.length) {

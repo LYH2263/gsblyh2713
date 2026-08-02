@@ -398,6 +398,14 @@ section {
     border-radius: var(--radius-full);
 }
 
+.group-progress-text {
+    margin-top: 8px;
+    text-align: right;
+    font-size: 0.9rem;
+    font-weight: 500;
+    color: var(--text-secondary);
+}
+
 .question {
     font-size: 1.5rem;
     font-weight: 700;
